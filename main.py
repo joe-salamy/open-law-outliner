@@ -27,6 +27,7 @@ _FIXED = [
     ("articles of confederation", "AoC"),
     ("adverse possession", "AP"),
     ("intellectual property", "IP"),
+    ("model penal code", "MPC"),
     ("united states", "US"),
     # States
     ("alabama", "AL"), ("alaska", "AK"), ("arizona", "AZ"), ("arkansas", "AR"),
