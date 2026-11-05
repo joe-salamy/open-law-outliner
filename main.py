@@ -15,21 +15,7 @@ import re
 # Add your own abbreviations to the relevant list; nothing else to change.
 # ---------------------------------------------------------------------------
 
-_FIXED = [
-    # Legal terms
-    ("personal jurisdiction", "PJ"),
-    ("subject matter jurisdiction", "SMJ"),
-    ("summary judgment", "SJ"),
-    ("supreme court", "SCOTUS"),
-    ("section", "§"),
-    ("due process", "DP"),
-    ("default judgment", "DJ"),
-    ("articles of confederation", "AoC"),
-    ("adverse possession", "AP"),
-    ("intellectual property", "IP"),
-    ("model penal code", "MPC"),
-    ("united states", "US"),
-    # States
+_STATES = [
     ("alabama", "AL"), ("alaska", "AK"), ("arizona", "AZ"), ("arkansas", "AR"),
     ("california", "CA"), ("colorado", "CO"), ("connecticut", "CT"), ("delaware", "DE"),
     ("florida", "FL"), ("georgia", "GA"), ("hawaii", "HI"), ("idaho", "ID"),
@@ -43,6 +29,26 @@ _FIXED = [
     ("south dakota", "SD"), ("tennessee", "TN"), ("texas", "TX"), ("utah", "UT"),
     ("vermont", "VT"), ("virginia", "VA"), ("washington", "WA"), ("west virginia", "WV"),
     ("wisconsin", "WI"), ("wyoming", "WY"),
+]
+
+_FIXED = [
+    # Legal terms
+    ("personal jurisdiction", "PJ"),
+    ("subject matter jurisdiction", "SMJ"),
+    ("summary judgment", "SJ"),
+    ("supreme court of the united states", "SCOTUS"),
+    ("united states supreme court", "SCOTUS"),
+    ("u.s. supreme court", "SCOTUS"),
+    ("supreme court", "SCOTUS"),  # a state's high court keeps its name: see _sub
+    ("section", "§"),  # only before a section number: see _sub
+    ("due process", "DP"),
+    ("default judgment", "DJ"),
+    ("articles of confederation", "AoC"),
+    ("adverse possession", "AP"),
+    ("intellectual property", "IP"),
+    ("model penal code", "MPC"),
+    ("united states", "US"),
+    *_STATES,
     # Connectors and symbols
     ("and", "+"),
     ("more than", ">"),
@@ -58,33 +64,33 @@ _CASED = [
     ("defendants'", "d's"), ("defendant's", "d's"), ("defendants", "d's"), ("defendant", "d"),
     ("landlords'", "ll's"), ("landlord's", "ll's"), ("landlords", "ll's"), ("landlord", "ll"),
     ("tenants'", "t's"), ("tenant's", "t's"), ("tenants", "t's"), ("tenant", "t"),
-    ("hypothetical", "hypo"),
+    ("hypotheticals", "hypos"), ("hypothetical", "hypo"),
     ("jurisdictions", "jdx's"), ("jurisdiction", "jdx"),
-    ("corporation", "corp"),
+    ("corporations", "corps"), ("corporation", "corp"),
     ("constitutional", "const"), ("constitution", "const"),
     ("administration", "admin"), ("administrative", "admin"),
     ("president", "pres"),
-    ("secretary", "sec"),
-    ("executive", "exec"),
+    ("secretaries", "secs"), ("secretary", "sec"),
+    ("executives", "execs"), ("executive", "exec"),
     ("legislative", "legis"), ("legislature", "legis"),
     ("judicial", "judic"),
-    ("contract", "k"),
+    ("contracts", "k's"), ("contract", "k"),
     ("federal", "fed"),
     ("citizenship", "c-ship"),
-    ("argument", "arg"),
+    ("arguments", "args"), ("argument", "arg"),
     # Common words
     ("information", "info"),
     ("without", "w/o"), ("with", "w/"),
-    ("professor", "prof"),
-    ("government", "govt"),
-    ("introduction", "intro"),
+    ("professors", "profs"), ("professor", "prof"),
+    ("governments", "govts"), ("government", "govt"),
+    ("introductions", "intros"), ("introduction", "intro"),
     ("people", "ppl"),
     ("automatically", "auto"),
-    ("conversation", "convo"),
-    ("combination", "combo"),
+    ("conversations", "convos"), ("conversation", "convo"),
+    ("combinations", "combos"), ("combination", "combo"),
     ("technology", "tech"),
-    ("apartment", "apt"),
-    ("graduate", "grad"),
+    ("apartments", "apts"), ("apartment", "apt"),
+    ("graduates", "grads"), ("graduate", "grad"),
     ("regarding", "re."),
     ("especially", "esp."),
     ("professional", "prof."),
@@ -94,12 +100,20 @@ _CASED = [
     ("because", "bc"),
 ]
 
+# "his" is kept: "her" can't be deleted (it is also an object, "subjects her
+# to"), and deleting only one of "his or her" garbles the pair.
 _DELETIONS = [
     "the", "a", "an",
-    "it", "it's",
+    "it", "it's", "it’s",
     "is", "are", "was", "were",
-    "his", "hers", "their", "theirs",
+    "hers", "their", "theirs",
     "case example:",
+]
+
+# Phrases left verbatim even though a shorter entry inside them would match
+# (the course and code name, not "Prof. Responsibility").
+_KEEP = [
+    "professional responsibility",
 ]
 
 # "A" is deleted as an article like "the"/"an" only where an article can
@@ -166,11 +180,18 @@ for _phrase, _repl in _CASED:
     _entries[_phrase] = (_repl, True)
 for _phrase in _DELETIONS:
     _entries[_phrase] = ("", False)
+for _phrase in _KEEP:
+    _entries[_phrase] = (None, False)
 for _phrase, _repl in _RAW + _NUM:
     _entries[_phrase] = (_repl, False)
 
+# Whole-word matching where "_" (Markdown italic) is punctuation, not a
+# letter, so "_People v. Berry_" and "*People v. King*" abbreviate alike.
+_NOT_AFTER_WORD = r"(?<![^\W_])"
+_NOT_BEFORE_WORD = r"(?![^\W_])"
+
 _word_keys = [p for p in _entries if p not in dict(_RAW + _NUM)]
-_parts = [(len(p), r"(?<!\w)" + re.escape(p) + r"(?!\w)") for p in _word_keys]
+_parts = [(len(p), _NOT_AFTER_WORD + re.escape(p) + _NOT_BEFORE_WORD) for p in _word_keys]
 _parts += [(len(p), re.escape(p)) for p, _ in _RAW]
 _parts += [(len(p), r"(?<=\d)" + re.escape(p) + r"(?!\d)") for p, _ in _NUM]
 _parts.sort(key=lambda part: -part[0])
@@ -178,14 +199,52 @@ _PATTERN = re.compile("|".join(alt for _, alt in _parts), re.IGNORECASE)
 
 # A lone capital "A" may be a grade or another label, not an article. The
 # single case-insensitive "a" entry above handles the lowercase article, and
-# _sub routes the uppercase form through _keep_cap_a: deleted unless it
-# follows a label word ("answer A") or stands alone on its line.
+# _replacement routes the uppercase form through _keep_cap_a: deleted unless
+# it follows a label word ("answer A") or stands alone on its line.
 
 del _phrase, _repl, _word_keys, _parts
 
 
 _LINE_START = re.compile(r"""^[\s*_"'(>\[\-–—+0-9.)]*(?:\(?[A-Za-z][.)]\s+)?[*_"'(\[]*$""")
 _AFTER_SENTENCE = re.compile(r"""[.!?:]["')\]*_]*\s+[*_"'(\[]*$""")
+
+# Quoted text (quotations of rules, statutes, opinions) is never abbreviated.
+_QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”')
+# A deletable word that ends its clause stays ("departed from it,", "how
+# strict TSM was:", "what it is"): deleting it leaves "departed from ,".
+_CLAUSE_END = re.compile(r"[*_]*(?:[,.;:!?)\]]|[ \t]*(?:\n|$))")
+# The verb that opens a question stays ("Is D the direct cause?").
+_BE_VERBS = frozenset({"is", "are", "was", "were"})
+_QUESTION_REST = re.compile(r"[^.!?\n]*\?")
+# A state's own supreme court keeps its name ("Supreme Court of California",
+# "Washington Supreme Court", "state supreme court"); only the U.S. Supreme
+# Court is SCOTUS. The state name itself is still abbreviated.
+_STATE_NAMES = "|".join(re.escape(p).replace(" ", r"\s+") for p, _ in _STATES)
+_STATE_COURT_BEFORE = re.compile(
+    rf"(?i)(?:{_NOT_AFTER_WORD}(?:{_STATE_NAMES}|hawai['‘’]i|states?)(?:['’]s?)?"
+    r"|(?<![^\W_])(?:[A-Z]\.){2})[\s*_]*$"
+)
+_STATE_COURT_AFTER = re.compile(r"(?i)\s+of\s+(?!the\s+(?:united\s+states|u\.s\.))")
+# "section" is "§" only before a section number ("section 112", "Section
+# **102(g)**", "section viii"), not "linear section".
+_SECTION_NUMBER_AFTER = re.compile(r"(?i)\s+[*_]*\(?(?:\d|[ivxl]+(?![^\W_]))")
+# "one" is "1" unless it is the pronoun: "one's", "no one", "the ordinary
+# one.", "the broad one that…", "one may…". After a label or count word
+# ("step one", "Route one:", "more than one") it is always the number.
+_ONE_NUMBER_BEFORE = frozenset(
+    "step route claim count prong part phase stage tier level category type group option "
+    "question rule day year chapter version scenario example problem page hypo time theory "
+    "than least only exactly".split()
+)
+_ONE_PRONOUN_BEFORE = frozenset("no any every some each that this which".split())
+_ONE_PRONOUN_NEXT = frozenset(
+    "another who whom whose that which is was may might can could would should must "
+    "will does did has had cannot else as than".split()
+)
+_NEXT_WORD = re.compile(r"[*_]*[ \t]+[*_]*([A-Za-z']+)")
+_PREVIOUS_WORD = re.compile(r"([A-Za-z]+)[ \t*_]*$")
+# Characters a carried capital skips to reach the next word's first letter.
+_CAPITAL_SKIPS = frozenset(" \t*_\"'([“‘")
 
 
 def _keep_cap_a(match):
@@ -201,12 +260,53 @@ def _keep_cap_a(match):
     return match.group(0)
 
 
-def _sub(match):
+def _one_is_pronoun(s, start, end):
+    previous = _PREVIOUS_WORD.search(s, max(0, start - 40), start)
+    previous = previous.group(1).lower() if previous else ""
+    if previous in _ONE_NUMBER_BEFORE:
+        return False
+    if previous in _ONE_PRONOUN_BEFORE:
+        return True
+    if re.match(r"['’]s" + _NOT_BEFORE_WORD, s[end:end + 3]):
+        return True
+    if _CLAUSE_END.match(s, end):
+        return True
+    following = _NEXT_WORD.match(s, end)
+    return bool(following and following.group(1).lower() in _ONE_PRONOUN_NEXT)
+
+
+def _keeps(match):
+    """Whether the matched phrase stays verbatim in this context."""
     text = match.group(0)
+    low = text.lower()
     s, start, end = match.string, match.start(), match.end()
-    if text.lower() == "a" and s[start - 1:start] == "(" and s[end:end + 1] == ")":
-        return text  # "(a)" list marker, not an article
-    if text.lower() == "a" and text == "A":
+    if low == "a" and s[start - 1:start] == "(" and s[end:end + 1] == ")":
+        return True  # "(a)" list marker, not an article
+    if low == "and":
+        return s.startswith("/or", end)  # "and/or"
+    if low == "section":
+        return not _SECTION_NUMBER_AFTER.match(s, end)
+    if low == "supreme court":
+        return bool(
+            _STATE_COURT_AFTER.match(s, end)
+            or _STATE_COURT_BEFORE.search(s, max(0, start - 40), start)
+        )
+    if low == "one":
+        return _one_is_pronoun(s, start, end)
+    repl = _entries[low][0]
+    if repl is None:
+        return True
+    if repl == "":
+        if _CLAUSE_END.match(s, end):
+            return True
+        if low in _BE_VERBS and text[0].isupper() and _QUESTION_REST.match(s, end):
+            return True
+    return False
+
+
+def _replacement(match):
+    text = match.group(0)
+    if text == "A":
         return _keep_cap_a(match)
     repl, cased = _entries[text.lower()]
     if cased and text[0].isupper():
@@ -214,16 +314,69 @@ def _sub(match):
     return repl
 
 
+def _emit(out, segment, capitalize):
+    """Append ``segment``; uppercase its first letter while a capital is carried."""
+    if capitalize:
+        for i, char in enumerate(segment):
+            if char.isalpha():
+                segment = segment[:i] + char.upper() + segment[i + 1:]
+                capitalize = False
+                break
+            if char not in _CAPITAL_SKIPS:
+                capitalize = False
+                break
+    out.append(segment)
+    return capitalize
+
+
 def apply_replacements(text):
-    """Apply all abbreviation replacements in a single pass."""
-    return _PATTERN.sub(_sub, text)
+    """Apply all abbreviation replacements in a single pass.
+
+    Quoted text stays verbatim. A deleted word takes one neighboring space
+    with it ("(the rule)" -> "(rule)", "**The Rule**" -> "**Rule**"), and a
+    deleted capitalized word passes its capital to the next word ("No. The
+    claims" -> "No. Claims").
+    """
+    quoted = [m.span() for m in _QUOTED.finditer(text)]
+    q = 0
+    out = []
+    pos = 0
+    capitalize = False
+    for match in _PATTERN.finditer(text):
+        start, end = match.span()
+        while q < len(quoted) and quoted[q][1] <= start:
+            q += 1
+        if q < len(quoted) and quoted[q][0] <= start:
+            continue
+        word = match.group(0)
+        repl = word if _keeps(match) else _replacement(match)
+        capitalize = _emit(out, text[pos:start], capitalize)
+        pos = end
+        if repl:
+            capitalize = _emit(out, repl, capitalize)
+            continue
+        if word[0].isupper():
+            capitalize = True
+        if text[end:end + 1] in (" ", "\t"):
+            pos = end + 1
+        elif out and out[-1][-1:] in (" ", "\t") and out[-1][-2:-1] not in ("", "\n", " ", "\t"):
+            out[-1] = out[-1][:-1]
+    _emit(out, text[pos:], capitalize)
+    return "".join(out)
 
 
 # Per-line cleanup ------------------------------------------------------------
 _SPACES = re.compile(r"[ \t]{2,}")
-_PERIOD_BEFORE_CLOSER = re.compile(r"\.(?=[\"'\)\]\}*_]+$)")
+_TERMINAL_PERIOD = re.compile(r"\.([\"'\)\]\}*_]*)$")
+# A period that ends an abbreviation stays ("AWH Corp._", "U.S.").
+_ABBREVIATION_END = re.compile(
+    r"(?:(?<![^\W_])(?:Corp|Inc|Co|Ltd|Bros|Mfg|Jr|Sr|Dept|Cir|Supp|App|St|Mr|Mrs|Ms|Dr|al|v|vs)"
+    r"|(?<![^\W_])(?:[A-Za-z]\.)+[A-Za-z])$"
+)
 # Bold markers left empty by a deleted word ("**The** x" -> "**** x").
 _EMPTY_BOLD = re.compile(r"(?<!\*)\*\*\*\*(?!\*)")
+# Italic markers left empty by a deleted word ("_The_ x" -> "__ x").
+_EMPTY_ITALIC = re.compile(r"(?<![\w*])__(?![\w*])")
 
 
 def _capitalize_line(line):
@@ -241,9 +394,13 @@ def _capitalize_line(line):
 
 
 def _delete_period_line(line):
-    """Drop a terminal period, including one before closing quotes/parens."""
-    s = _PERIOD_BEFORE_CLOSER.sub("", line.rstrip())
-    return s[:-1] if s.endswith(".") else s
+    """Drop a terminal period, including one before closing quotes/parens,
+    unless it ends an abbreviation."""
+    s = line.rstrip()
+    match = _TERMINAL_PERIOD.search(s)
+    if match is None or _ABBREVIATION_END.search(s, 0, match.start()):
+        return s
+    return s[:match.start()] + match.group(1)
 
 
 def _delete_backslash_line(line):
@@ -257,7 +414,8 @@ def _format_line(line):
     if indent == " ":
         # Single leading space is deletion residue, not indentation.
         indent = ""
-    body = _SPACES.sub(" ", _EMPTY_BOLD.sub("", line[len(indent):]).strip())
+    body = line[len(indent):]
+    body = _SPACES.sub(" ", _EMPTY_BOLD.sub("", _EMPTY_ITALIC.sub("", body)).strip())
     body = _delete_backslash_line(_delete_period_line(_capitalize_line(body)))
     return indent + body
 

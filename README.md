@@ -17,6 +17,16 @@ Law school exams reward speed. This tool takes dense prose notes and shrinks the
 - `First Amendment` → `1A`, `Fourteenth Amendment` → `14A`
 - All 50 US state names → standard two-letter codes
 
+**What stays put:**
+
+- Anything inside quotation marks, so quoted rules and statutes stay word for word
+- A deleted word's space goes with it (`(the rule)` → `(rule)`), and a deleted capitalized word passes its capital on (`No. The claims` → `No. Claims`)
+- A deletable word that ends its clause (`departed from it,`, `how strict the test was:`) and the verb that opens a question (`Is D the cause?`)
+- `his` (deleting it but not `her` would garble `his or her`)
+- A state's own supreme court (`Supreme Court of California` → `Supreme Court of CA`); only the U.S. Supreme Court becomes `SCOTUS`
+- `section` unless a section number follows (`section 112` → `§ 112`, but `linear section`); `one` as a pronoun (`no one`, `one's`, `the broad one that`); `and/or`; `Professional Responsibility`
+- A period that ends an abbreviation at the end of a line (`AWH Corp.`, `U.S.`)
+
 ## Requirements
 
 - Python 3 (no external dependencies)
