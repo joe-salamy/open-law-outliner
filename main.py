@@ -1,6 +1,7 @@
 """Compress verbose law school notes into compact outline form."""
 
 import argparse
+import collections
 import re
 
 # ---------------------------------------------------------------------------
@@ -379,6 +380,139 @@ _EMPTY_BOLD = re.compile(r"(?<!\*)\*\*\*\*(?!\*)")
 _EMPTY_ITALIC = re.compile(r"(?<![\w*])__(?![\w*])")
 
 
+# Sentence breaks inside one line --------------------------------------------
+# A bullet is one run-on thought, so a new sentence inside it joins the last
+# with a semicolon: "of asthma. Source doesn't" -> "of asthma; source doesn't".
+# Not a break: a period ending an abbreviation or initial ("Fed. Cir.", "J.
+# Smith", "U.S. Patent", "Prof. Lemley", "re. Claims"), an ellipsis, a list
+# marker ("1. The", "II. Rules"), a period in quoted text, or a heading.
+_BREAK = re.compile(
+    r"(?<=[^\s.])\.(?P<close>[*_\"'”’)\]]*)(?P<gap>[ \t]+)(?P<open>[*_\"'“‘(\[]*)"
+    r"(?P<word>[A-Z][^\W_]*)"
+)
+_NEXT_NAME = re.compile(r"[ \t]+[A-Z][a-z]")
+_BREAK_ABBREVIATIONS = (
+    # Names, titles, places
+    "Jr Sr Mr Mrs Ms Dr Prof Hon Gen Gov Sen Rep St Mt Ft Ave Cty Twp "
+    # Courts, reporters, codes, citations
+    "Fed Cir Ct Cl Dist Div Supp App Civ Crim Proc Evid Admin Stat Ann Cong Sess Reg Regs "
+    "Rev Art Arts Sec Secs Ch Pt Para Fig Figs Vol Ed Eds Ex Id Cf Re "
+    # Parties
+    "Corp Inc Co Ltd Bros Mfg Dept Dep't Ass'n Assn Int'l Nat'l Comm'n Gov't Univ Ins Sys "
+    "Bd Educ Dev Mgmt Elec Pharm Pharms Indus Sci Lab Labs Chem Prods Hosp Med Serv Servs "
+    "Tel Transp Envtl Fin Am Grp "
+    # States
+    "Ala Ariz Ark Cal Colo Conn Del Fla Ga Haw Ill Ind Kan Ky La Md Mass Mich Minn Miss Mo "
+    "Mont Neb Nev Okla Ore Pa Tenn Tex Va Vt Wash Wis Wyo "
+    # Lowercase (the outliner's own "re." "esp." "prof." among them)
+    "v vs al cf etc esp re prof approx viz id"
+).split()
+_BREAK_ABBREVIATION_END = re.compile(
+    r"(?:(?<![^\W_])(?:" + "|".join(re.escape(a) for a in _BREAK_ABBREVIATIONS) + r")"
+    r"|(?<![^\W_])(?:[A-Za-z]\.)*[A-Za-z])$"
+)
+_LIST_MARKER_ONLY = re.compile(r"\s*(?:[-*+]\s+)?[*_(\[]*(?:\d+|[A-Za-z]|[IVXLC]+|[ivxlc]{1,4})\)?")
+_CAPITALIZED = re.compile(r"(?<![^\W_])[A-Z][^\W_]*")
+_LOWERCASE_WORD = re.compile(r"(?<![^\W_])[a-z][^\W_]*")
+_START_SKIPS = " \t*_\"'“‘([>"
+
+
+def _starts_sentence(before):
+    """Whether a word after ``before`` (its line so far) opens a sentence."""
+    rest = before.rstrip(_START_SKIPS)
+    if not rest or rest[-1] in ".!?:-–—+":
+        return True
+    return bool(_LIST_MARKER_ONLY.fullmatch(rest.rstrip(".)")))
+
+
+def word_usage(text):
+    """Count each word's uses on non-heading lines.
+
+    Returns three counters keyed by lowercased word: capitalized mid-sentence,
+    capitalized anywhere, and lowercase.
+    """
+    mid = collections.Counter()
+    anywhere = collections.Counter()
+    lowercase = collections.Counter()
+    for line in text.split("\n"):
+        if line.lstrip().startswith("#"):
+            continue  # title case says nothing about names
+        for match in _CAPITALIZED.finditer(line):
+            word = match.group(0).lower()
+            anywhere[word] += 1
+            if not _starts_sentence(line[:match.start()]):
+                mid[word] += 1
+        lowercase.update(m.group(0) for m in _LOWERCASE_WORD.finditer(line))
+    return mid, anywhere, lowercase
+
+
+def _keeps_capital(match, usage):
+    """A capital after a joined break stays on names, acronyms and formatted text."""
+    word = match.group("word")
+    if len(word) == 1 or not word[1:].islower():
+        return True  # "D", "I", "PTO", "McDonald", "F3d"
+    if any(c in match.group("open") for c in "*_\"'“‘"):
+        return True  # a bold term, italic case name, or quotation
+    mid, anywhere, lowercase = usage
+    low = word.lower()
+    if lowercase[low]:
+        return mid[low] >= lowercase[low]  # "the Court" where mostly so
+    if mid[low] > 0 or anywhere[low] > 1:
+        return True  # "Gabrielle" again elsewhere, never lowercase
+    return bool(_NEXT_NAME.match(match.string, match.end()))  # "Jeffrey Clark"
+
+
+def sentence_breaks(line, usage):
+    """Yield ``(match, lower)`` for each sentence break inside one line.
+
+    ``match`` is a ``_BREAK`` match (the period at ``match.start()``, the
+    next word at ``match.start("word")``); ``lower`` says whether that word
+    loses its capital. ``usage`` comes from ``word_usage``.
+    """
+    if line.lstrip().startswith(("#", "|")):
+        return
+    quoted = [m.span() for m in _QUOTED.finditer(line)]
+    for match in _BREAK.finditer(line):
+        start = match.start()
+        before = line[:start]
+        if any(a <= start < b for a, b in quoted):
+            continue
+        if _BREAK_ABBREVIATION_END.search(before.rstrip("*_")):
+            continue
+        if _LIST_MARKER_ONLY.fullmatch(before):
+            continue
+        yield match, not _keeps_capital(match, usage)
+
+
+def _join_line(line, usage):
+    out = []
+    pos = 0
+    for match, lower in sentence_breaks(line, usage):
+        word = match.group("word")
+        if lower:
+            word = word[0].lower() + word[1:]
+        out.append(line[pos:match.start()])
+        out.append(match.group("close") + ";" + match.group("gap") + match.group("open") + word)
+        pos = match.end()
+    out.append(line[pos:])
+    return "".join(out)
+
+
+def join_sentences(text, context=None):
+    """Join sentences inside each line with "; ", lowercasing the next word.
+
+    The next word keeps its capital when it is a single letter, has another
+    capital ("PTO", "McDonald"), or opens bold, italic or quoted text, and when
+    ``context`` (default ``text``) marks it a name: capitalized mid-sentence
+    at least as often as lowercase ("the Court"), or never lowercase but
+    capitalized again elsewhere ("Gabrielle"). Lengths are preserved: only
+    the period becomes a semicolon (moved past closing formatting) and one
+    letter changes case.
+    """
+    usage = word_usage(text if context is None else context)
+    return "\n".join(_join_line(line, usage) for line in text.split("\n"))
+
+
 def _capitalize_line(line):
     """Uppercase the first letter, skipping formatting + list markers.
 
@@ -441,7 +575,7 @@ def delete_trailing_backslashes(text):
 
 def outline_text(text):
     """Compress verbose notes into compact outline form."""
-    return _format_text(apply_replacements(text))
+    return join_sentences(_format_text(apply_replacements(text)))
 
 
 

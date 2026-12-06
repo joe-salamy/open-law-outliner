@@ -16,6 +16,7 @@ Law school exams reward speed. This tool takes dense prose notes and shrinks the
 - `and` → `+`, `with` → `w/`, `because` → `bc`
 - `First Amendment` → `1A`, `Fourteenth Amendment` → `14A`
 - All 50 US state names → standard two-letter codes
+- A new sentence inside one line (bullet) joins the last with a semicolon and loses its capital (`of asthma. Source doesn't…` → `of asthma; source doesn't…`)
 
 **What stays put:**
 
@@ -26,6 +27,7 @@ Law school exams reward speed. This tool takes dense prose notes and shrinks the
 - A state's own supreme court (`Supreme Court of California` → `Supreme Court of CA`); only the U.S. Supreme Court becomes `SCOTUS`
 - `section` unless a section number follows (`section 112` → `§ 112`, but `linear section`); `one` as a pronoun (`no one`, `one's`, `the broad one that`); `and/or`; `Professional Responsibility`
 - A period that ends an abbreviation at the end of a line (`AWH Corp.`, `U.S.`)
+- Periods that don't end a sentence (`Fed. Cir.`, `J. Smith`, `U.S. Patent`, `Prof. Lemley`, `esp.`, list markers like `1.`, quoted text), and the capital on a word after a joined sentence when it is a name or acronym (`D`, `PTO`, a bold/italic/quoted word, or a word the notes capitalize mid-sentence at least as often as not, like `Gabrielle` or `the Court`)
 
 ## Requirements
 
