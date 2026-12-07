@@ -41,6 +41,11 @@ _FIXED = [
     ("united states supreme court", "SCOTUS"),
     ("u.s. supreme court", "SCOTUS"),
     ("supreme court", "SCOTUS"),  # a state's high court keeps its name: see _sub
+    # The Federal Circuit's full name always shortens to just "Fed Circuit".
+    ("united states court of appeals for the federal circuit", "Fed Circuit"),
+    ("u.s. court of appeals for the federal circuit", "Fed Circuit"),
+    ("us court of appeals for the federal circuit", "Fed Circuit"),
+    ("court of appeals for the federal circuit", "Fed Circuit"),
     ("section", "§"),  # only before a section number: see _sub
     ("due process", "DP"),
     ("default judgment", "DJ"),
@@ -90,6 +95,8 @@ _CASED = [
     ("conversations", "convos"), ("conversation", "convo"),
     ("combinations", "combos"), ("combination", "combo"),
     ("technology", "tech"),
+    ("biochemistry", "biochem"),
+    ("chemistry", "chem"),
     ("apartments", "apts"), ("apartment", "apt"),
     ("graduates", "grads"), ("graduate", "grad"),
     ("regarding", "re."),
