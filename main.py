@@ -167,9 +167,9 @@ for _full, _short in (
     ("does", "doesn't"), ("do", "don't"), ("will", "won't"),
     ("could", "couldn't"), ("would", "wouldn't"), ("should", "shouldn't"),
     ("have", "haven't"), ("can", "can't"), ("did", "didn't"),
-    ("cannot", "can't"),
 ):
     _CASED.append((_full + " not", _short))
+_CASED.append(("cannot", "can't"))
 
 del _i, _word, _n, _code, _modal, _full, _short
 
@@ -413,7 +413,20 @@ _BREAK_ABBREVIATION_END = re.compile(
 )
 _LIST_MARKER_ONLY = re.compile(r"\s*(?:[-*+]\s+)?[*_(\[]*(?:\d+|[A-Za-z]|[IVXLC]+|[ivxlc]{1,4})\)?")
 _CAPITALIZED = re.compile(r"(?<![^\W_])[A-Z][^\W_]*")
+# The rest of a bold/italic run after its first word ("**This** is" -> "").
+_FORMATTED_REST = re.compile(r"[^*_\n]*")
+# A formatted run that is a name or title: another capitalized word or a
+# case-name "v." ("_Smith v. Jones_", "**Rule Against Perpetuities**").
+_FORMATTED_NAME = re.compile(r"(?<![^\W_])(?:[A-Z]|vs?\.)")
 _LOWERCASE_WORD = re.compile(r"(?<![^\W_])[a-z][^\W_]*")
+# Words that open sentences but are never names, however often they appear
+# capitalized ("This rule. **This** is" -> "this rule; **this** is").
+_NEVER_NAMES = frozenset(
+    "this that these those there here then thus it its he she they we you his her their our "
+    "but so if when where while although though because since however therefore also "
+    "and or not no yes what which who why how each every all any some both either neither "
+    "such another other many most much".split()
+)
 _START_SKIPS = " \t*_\"'“‘([>"
 
 
@@ -447,14 +460,20 @@ def word_usage(text):
 
 
 def _keeps_capital(match, usage):
-    """A capital after a joined break stays on names, acronyms and formatted text."""
+    """A capital after a joined break stays on names, acronyms, quotations and formatted titles."""
     word = match.group("word")
     if len(word) == 1 or not word[1:].islower():
         return True  # "D", "I", "PTO", "McDonald", "F3d"
-    if any(c in match.group("open") for c in "*_\"'“‘"):
-        return True  # a bold term, italic case name, or quotation
+    if any(c in match.group("open") for c in "\"'“‘"):
+        return True  # a quotation
+    if any(c in match.group("open") for c in "*_"):
+        rest = _FORMATTED_REST.match(match.string, match.end()).group(0)
+        if _FORMATTED_NAME.search(rest):
+            return True  # an italic case name or bold multi-word title
     mid, anywhere, lowercase = usage
     low = word.lower()
+    if low in _NEVER_NAMES:
+        return False
     if lowercase[low]:
         return mid[low] >= lowercase[low]  # "the Court" where mostly so
     if mid[low] > 0 or anywhere[low] > 1:
@@ -502,12 +521,15 @@ def join_sentences(text, context=None):
     """Join sentences inside each line with "; ", lowercasing the next word.
 
     The next word keeps its capital when it is a single letter, has another
-    capital ("PTO", "McDonald"), or opens bold, italic or quoted text, and when
-    ``context`` (default ``text``) marks it a name: capitalized mid-sentence
-    at least as often as lowercase ("the Court"), or never lowercase but
-    capitalized again elsewhere ("Gabrielle"). Lengths are preserved: only
-    the period becomes a semicolon (moved past closing formatting) and one
-    letter changes case.
+    capital ("PTO", "McDonald"), opens quoted text, or opens bold/italic text
+    that is a name or title ("_Smith v. Jones_", "**Rule Against
+    Perpetuities**"); otherwise bold/italic is no different ("**This** is" ->
+    "**this** is"). It also keeps it when it is not a common function word
+    ("This", "But") and ``context`` (default ``text``) marks it a name:
+    capitalized mid-sentence at least as often as lowercase ("the Court"), or
+    never lowercase but capitalized again elsewhere ("Gabrielle"). Lengths are
+    preserved: only the period becomes a semicolon (moved past closing
+    formatting) and one letter changes case.
     """
     usage = word_usage(text if context is None else context)
     return "\n".join(_join_line(line, usage) for line in text.split("\n"))
