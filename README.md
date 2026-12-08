@@ -15,6 +15,8 @@ Law school exams reward speed. This tool takes dense prose notes and shrinks the
 - `the`, `a`, `an`, `is`, `are`, `was` → _(deleted; a capital `A` is deleted only where an article starts a sentence — line start or after `.`/`:` — so labels like `Inventor A`, `shoots A`, `answer A` survive, as do `(a)` list markers)_
 - `and` → `+`, `with` → `w/`, `because` → `bc`, `cannot` → `can't`
 - `First Amendment` → `1A`, `Fourteenth Amendment` → `14A`
+- `Attorney General` → `AG`, `Attorneys General` → `AGs`
+- Month names → three letters (`September` → `Sep`, `January` → `Jan`); lowercase `march`/`august` stay
 - All 50 US state names → standard two-letter codes
 - A new sentence inside one line (bullet) joins the last with a semicolon and loses its capital, even inside bold or italics (`of asthma. Source doesn't…` → `of asthma; source doesn't…`, `first sentence. **This** is…` → `first sentence; **this** is…`)
 

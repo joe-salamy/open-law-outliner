@@ -53,6 +53,7 @@ _FIXED = [
     ("adverse possession", "AP"),
     ("intellectual property", "IP"),
     ("model penal code", "MPC"),
+    ("attorneys general", "AGs"), ("attorney generals", "AGs"), ("attorney general", "AG"),
     ("united states", "US"),
     *_STATES,
     # Connectors and symbols
@@ -107,6 +108,19 @@ _CASED = [
     ("legitimate", "legit"),
     ("because", "bc"),
 ]
+
+# Months shorten to three letters ("September" -> "Sep"; "May" is already
+# short). Only the capitalized name is a month: "march", "august" stay.
+_MONTHS = [
+    ("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"),
+    ("june", "jun"), ("july", "jul"), ("august", "aug"), ("september", "sep"),
+    ("october", "oct"), ("november", "nov"), ("december", "dec"),
+]
+_CASED += _MONTHS
+_MONTH_NAMES = frozenset(p for p, _ in _MONTHS)
+# A month keeps its capital after a joined sentence ("; Dec 5 deadline");
+# "May" is left out, as it is more often the verb.
+_MONTH_WORDS = _MONTH_NAMES | frozenset(r for _, r in _MONTHS)
 
 # "his" is kept: "her" can't be deleted (it is also an object, "subjects her
 # to"), and deleting only one of "his or her" garbles the pair.
@@ -301,6 +315,8 @@ def _keeps(match):
         )
     if low == "one":
         return _one_is_pronoun(s, start, end)
+    if low in _MONTH_NAMES:
+        return not text[0].isupper()  # "march" the verb, "august" the adjective
     repl = _entries[low][0]
     if repl is None:
         return True
@@ -481,6 +497,8 @@ def _keeps_capital(match, usage):
     low = word.lower()
     if low in _NEVER_NAMES:
         return False
+    if low in _MONTH_WORDS:
+        return True  # "; Dec 5 deadline"
     if lowercase[low]:
         return mid[low] >= lowercase[low]  # "the Court" where mostly so
     if mid[low] > 0 or anywhere[low] > 1:
