@@ -94,6 +94,7 @@ _CASED = [
     ("people", "ppl"),
     ("automatically", "auto"),
     ("conversations", "convos"), ("conversation", "convo"),
+    ("communications", "comms"), ("communication", "comms"),
     ("combinations", "combos"), ("combination", "combo"),
     ("technology", "tech"),
     ("biochemistry", "biochem"),
@@ -107,6 +108,7 @@ _CASED = [
     ("universities", "uni's"), ("university", "uni"),
     ("legitimate", "legit"),
     ("because", "bc"),
+    ("therefore", "thus"),
 ]
 
 # Months shorten to three letters ("September" -> "Sep"; "May" is already

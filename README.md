@@ -13,7 +13,8 @@ Law school exams reward speed. This tool takes dense prose notes and shrinks the
 - `Plaintiff` → `P`, `Defendant` → `D`
 - `jurisdiction` → `jdx`, `Summary judgment` → `SJ`
 - `the`, `a`, `an`, `is`, `are`, `was` → _(deleted; a capital `A` is deleted only where an article starts a sentence — line start or after `.`/`:` — so labels like `Inventor A`, `shoots A`, `answer A` survive, as do `(a)` list markers)_
-- `and` → `+`, `with` → `w/`, `because` → `bc`, `cannot` → `can't`
+- `and` → `+`, `with` → `w/`, `because` → `bc`, `therefore` → `thus`, `cannot` → `can't`
+- `communication`, `communications` → `comms`
 - `First Amendment` → `1A`, `Fourteenth Amendment` → `14A`
 - `Attorney General` → `AG`, `Attorneys General` → `AGs`
 - Month names → three letters (`September` → `Sep`, `January` → `Jan`); lowercase `march`/`august` stay
