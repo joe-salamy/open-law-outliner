@@ -232,7 +232,7 @@ _PATTERN = re.compile("|".join(alt for _, alt in _parts), re.IGNORECASE)
 del _phrase, _repl, _word_keys, _parts
 
 
-_LINE_START = re.compile(r"""^[\s*_"'(>\[\-–—+0-9.)]*(?:\(?[A-Za-z][.)]\s+)?[*_"'(\[]*$""")
+_LINE_START = re.compile(r"""^(?:#{1,6}[ \t]+)?[\s*_"'(>\[\-–—+0-9.)]*(?:\(?[A-Za-z][.)]\s+)?[*_"'(\[]*$""")
 _AFTER_SENTENCE = re.compile(r"""[.!?:]["')\]*_]*\s+[*_"'(\[]*$""")
 
 # Quoted text (quotations of rules, statutes, opinions) is never abbreviated.
@@ -566,13 +566,13 @@ def join_sentences(text, context=None):
 
 
 def _capitalize_line(line):
-    """Uppercase the first letter, skipping formatting + list markers.
+    """Uppercase the first letter, skipping a heading marker, formatting + list markers.
 
     A numbered item ("1. d committed…", "(a) novelty…") capitalizes its first
     word; only a line whose first real word starts with a digit ("1952 Act…",
     "8A limits…") is left alone.
     """
-    match = re.match(r"""\s*(?:[*_\"'(>\[]+)?(?:\(?(?:[0-9]+|[a-z])[.)]\s+)?(?:[-–—+]\s+)?(?:\(?[a-z][.)]\s+)?(?:[*_\"'(\[]+)?([A-Za-z])""", line)
+    match = re.match(r"""\s*(?:#{1,6}[ \t]+)?(?:[*_\"'(>\[]+)?(?:\(?(?:[0-9]+|[a-z])[.)]\s+)?(?:[-–—+]\s+)?(?:\(?[a-z][.)]\s+)?(?:[*_\"'(\[]+)?([A-Za-z])""", line)
     if match is None:
         return line
     i = match.start(1)
